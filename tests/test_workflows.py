@@ -68,5 +68,6 @@ class Workflows(unittest.TestCase):
         self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=100,now=10))['reason'],'no_alternate_capacity')
         self.assertEqual(self.db.execute("SELECT state FROM endpoints WHERE id='a'").fetchone()[0],'eligible')
 
+assert Path(cloudlab.__file__).resolve().is_relative_to(Path(__file__).resolve().parents[1])
 print('imported_module_file=',cloudlab.__file__)
 if __name__=='__main__':unittest.main()
