@@ -19,6 +19,7 @@ def run(db,x):
             db.execute('INSERT INTO observations(endpoint,at,ok) VALUES(?,?,?)',(x['id'],x['at'],int(x['ok'])))
             recent=[r[0] for r in db.execute('SELECT ok FROM observations WHERE endpoint=? ORDER BY at DESC LIMIT 2',(x['id'],))]
             state='quarantined' if len(recent)==2 and recent==[0,0] else 'eligible' if len(recent)==2 and recent==[1,1] and row['cert_region']==row['region'] else row['state']
+            if row['state']=='draining':state='draining'
             db.execute('UPDATE endpoints SET state=? WHERE id=?',(state,x['id']))
             record(db,'registry',x['id'],'probe',row['generation'],x)
             return {'decision':state}

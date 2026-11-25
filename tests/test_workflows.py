@@ -60,6 +60,8 @@ class Workflows(unittest.TestCase):
         route.run(self.db,dict(op='activate',id='p',now=10))
         drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,now=10))
         self.assertEqual(registry.run(self.db,dict(op='eligible',id='a',now=10))['decision'],'blocked')
+        registry.run(self.db,dict(op='probe',id='a',at=11,ok=True));registry.run(self.db,dict(op='probe',id='a',at=12,ok=True))
+        self.assertEqual(registry.run(self.db,dict(op='eligible',id='a',now=12))['decision'],'blocked')
         self.assertEqual(route.run(self.db,dict(op='decide',service='svc',tenant='tenant-a',now=10,units=1))['region'],'west')
     def test_drain_refuses_missing_alternate_capacity(self):
         self.base()
