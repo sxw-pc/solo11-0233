@@ -1,5 +1,18 @@
-{
-  "op": "activate",
-  "id": "absent",
-  "now": 10
-}
+[
+  {
+    "op": "draft",
+    "id": "bad-policy",
+    "service": "svc",
+    "generation": 1,
+    "weights": {
+      "east": 90,
+      "west": 90
+    }
+  },
+  {
+    "op": "plan",
+    "id": "bad-policy",
+    "plan_id": "bad-plan",
+    "now": 10
+  }
+]

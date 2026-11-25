@@ -39,15 +39,29 @@
     "now": 10
   },
   {
+    "op": "lease",
+    "service": "svc",
+    "holder": "operator",
+    "generation": 1
+  },
+  {
     "op": "move",
     "id": "session1",
     "move_id": "step1",
+    "target": "e2",
+    "holder": "operator",
+    "generation": 1,
+    "now": 10,
     "amount": 20
   },
   {
     "op": "move",
     "id": "session1",
     "move_id": "step2",
+    "target": "e2",
+    "holder": "operator",
+    "generation": 1,
+    "now": 10,
     "amount": 20
   }
 ]

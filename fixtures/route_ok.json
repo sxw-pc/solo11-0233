@@ -10,8 +10,15 @@
     }
   },
   {
+    "op": "plan",
+    "id": "policy1",
+    "plan_id": "capacity1",
+    "now": 10
+  },
+  {
     "op": "activate",
     "id": "policy1",
+    "plan_id": "capacity1",
     "now": 10
   }
 ]

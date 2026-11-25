@@ -10,10 +10,10 @@ def run(db,x):
             if len(members)!=x['remaining'] or len(set(members))!=len(members):return {'decision':'blocked','reason':'session_members_mismatch'}
             endpoint=db.execute('SELECT * FROM endpoints WHERE id=?',(x['endpoint'],)).fetchone()
             if not endpoint:return {'decision':'blocked','reason':'unknown_endpoint'}
-            alt=db.execute("SELECT COALESCE(SUM(capacity),0) FROM endpoints WHERE service=? AND id!=? AND state='eligible' AND lease_until>=?",(endpoint['service'],x['endpoint'],x['now'])).fetchone()[0]
+            alt=db.execute("SELECT COALESCE(SUM(e.capacity-COALESCE((SELECT SUM(a.units) FROM affinity a WHERE a.endpoint=e.id),0)-COALESCE((SELECT COUNT(*) FROM session_members m WHERE m.target_endpoint=e.id AND m.state='moved'),0)),0) FROM endpoints e WHERE e.service=? AND e.id!=? AND e.state='eligible' AND e.lease_until>=?",(endpoint['service'],x['endpoint'],x['now'])).fetchone()[0]
             if alt<x['remaining']:return {'decision':'blocked','reason':'no_alternate_capacity'}
             db.execute('INSERT INTO sessions VALUES(?,?,?,?,?,?)',(x['id'],endpoint['service'],x['endpoint'],x['remaining'],0,'draining'))
-            db.executemany('INSERT INTO session_members VALUES(?,?,?,?)',[(member,x['id'],'pending',None) for member in members])
+            db.executemany('INSERT INTO session_members VALUES(?,?,?,?,?)',[(member,x['id'],'pending',None,None) for member in members])
             db.execute("UPDATE endpoints SET state='draining' WHERE id=?",(x['endpoint'],))
             record(db,'drain',x['id'],'begin',1,x)
             return {'decision':'draining','alternate':alt}
@@ -35,15 +35,23 @@ def run(db,x):
             session=db.execute('SELECT * FROM sessions WHERE id=?',(x['id'],)).fetchone()
             if not session:return {'decision':'blocked','reason':'unknown_session'}
             old=db.execute('SELECT * FROM moves WHERE id=?',(x['move_id'],)).fetchone()
-            if old:return {'decision':'reused' if old['session_id']==x['id'] and old['amount']==x['amount'] else 'blocked','remaining':old['remaining_after'],'reason':'move_conflict' if old['amount']!=x['amount'] else None}
+            if old:return {'decision':'reused' if old['session_id']==x['id'] and old['amount']==x['amount'] and old['target_endpoint']==x['target'] else 'blocked','remaining':old['remaining_after'],'reason':'move_conflict' if old['amount']!=x['amount'] or old['target_endpoint']!=x['target'] else None}
             if x['amount']<=0:return {'decision':'blocked','reason':'invalid_move_amount'}
+            lease=db.execute("SELECT * FROM failovers WHERE service=? AND state='active'",(session['service'],)).fetchone()
+            if not lease or lease['holder']!=x['holder'] or lease['generation']!=x['generation']:
+                return {'decision':'blocked','reason':'missing_failover_lease'}
+            target=db.execute("SELECT * FROM endpoints WHERE id=? AND service=? AND state='eligible' AND lease_until>=?",(x['target'],session['service'],x['now'])).fetchone()
+            if not target or target['id']==session['endpoint']:return {'decision':'blocked','reason':'invalid_target'}
             selected=[row['id'] for row in db.execute("SELECT id FROM session_members WHERE session_id=? AND state='pending' ORDER BY id LIMIT ?",(x['id'],x['amount']))]
             amount=len(selected)
             if amount==0:return {'decision':'blocked','reason':'no_pending_members'}
-            db.executemany("UPDATE session_members SET state='moved',moved_by=? WHERE id=?",[(x['move_id'],member) for member in selected])
+            occupied=db.execute('SELECT COALESCE(SUM(units),0) FROM affinity WHERE endpoint=?',(target['id'],)).fetchone()[0]
+            moved=db.execute("SELECT COUNT(*) FROM session_members WHERE target_endpoint=? AND state='moved'",(target['id'],)).fetchone()[0]
+            if target['capacity']-occupied-moved<amount:return {'decision':'blocked','reason':'target_capacity'}
+            db.executemany("UPDATE session_members SET state='moved',moved_by=?,target_endpoint=? WHERE id=?",[(x['move_id'],target['id'],member) for member in selected])
             remaining=db.execute("SELECT COUNT(*) FROM session_members WHERE session_id=? AND state='pending'",(x['id'],)).fetchone()[0]
             db.execute('UPDATE sessions SET remaining=?,moved=moved+?,state=? WHERE id=?',(remaining,amount,'complete' if remaining==0 else 'draining',x['id']))
-            db.execute('INSERT INTO moves VALUES(?,?,?,?)',(x['move_id'],x['id'],x['amount'],remaining))
+            db.execute('INSERT INTO moves VALUES(?,?,?,?,?)',(x['move_id'],x['id'],target['id'],x['amount'],remaining))
             record(db,'drain',x['id'],'move',session['moved']+amount,x)
-            return {'decision':'complete' if remaining==0 else 'draining','remaining':remaining,'moved_members':selected}
+            return {'decision':'complete' if remaining==0 else 'draining','remaining':remaining,'target':target['id'],'moved_members':selected}
         raise ValueError(x['op'])
