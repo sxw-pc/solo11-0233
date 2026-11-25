@@ -7,7 +7,9 @@ def run(db,x):
             old=db.execute('SELECT * FROM endpoints WHERE id=?',(x['id'],)).fetchone()
             if old and (old['service']!=x['service'] or old['region']!=x['region']):return {'decision':'blocked','reason':'endpoint_identity_conflict'}
             if old and x['generation']<=old['generation']:return {'decision':'blocked','reason':'stale_generation'}
-            state='registered'
+            # A new generation retains health and drain state. Registration is
+            # not evidence that a quarantined endpoint recovered.
+            state=old['state'] if old else 'registered'
             db.execute('INSERT INTO endpoints VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET service=excluded.service,region=excluded.region,capacity=excluded.capacity,generation=excluded.generation,lease_until=excluded.lease_until,cert_region=excluded.cert_region,state=excluded.state',
                        (x['id'],x['service'],x['region'],x['capacity'],x['generation'],0,'',state))
             record(db,'registry',x['id'],'register',x['generation'],x)
@@ -21,7 +23,12 @@ def run(db,x):
             trusted=int(x['cert_region']==row['region'])
             db.execute('INSERT INTO attestations VALUES(?,?,?,?)',(x['id'],x['revision'],x['cert_region'],trusted))
             recent=[r[0] for r in db.execute('SELECT ok FROM observations WHERE endpoint=? ORDER BY at DESC LIMIT 2',(x['id'],))]
-            state='eligible' if trusted and recent!=[0,0] else 'quarantined'
+            if not trusted:
+                state='quarantined'
+            elif row['state']=='quarantined' and recent and recent!=[1,1]:
+                state='quarantined'
+            else:
+                state='eligible'
             db.execute('UPDATE endpoints SET cert_region=?,state=? WHERE id=?',(x['cert_region'],state,x['id']))
             record(db,'registry',x['id'],'attest',x['revision'],x)
             return {'decision':state}

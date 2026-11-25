@@ -23,6 +23,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(registry.run(self.db,dict(op='probe',id='a',at=9,ok=True))['reason'],'out_of_order')
         self.assertEqual(registry.run(self.db,dict(op='attest',id='a',revision=2,cert_region='east'))['decision'],'quarantined')
         self.assertEqual(registry.run(self.db,dict(op='eligible',id='a',now=12))['decision'],'blocked')
+        self.assertEqual(registry.run(self.db,dict(op='register',id='a',service='svc',region='east',capacity=70,generation=2))['decision'],'quarantined')
+        self.assertEqual(registry.run(self.db,dict(op='attest',id='a',revision=3,cert_region='east'))['decision'],'quarantined')
+        registry.run(self.db,dict(op='renew',id='a',revision=2,until=100))
+        self.assertEqual(registry.run(self.db,dict(op='probe',id='a',at=12,ok=True))['decision'],'quarantined')
+        self.assertEqual(registry.run(self.db,dict(op='attest',id='a',revision=4,cert_region='east'))['decision'],'quarantined')
+        self.assertEqual(registry.run(self.db,dict(op='probe',id='a',at=13,ok=True))['decision'],'eligible')
     def test_activation_keeps_last_good_rule(self):
         self.base();route.run(self.db,dict(op='draft',id='p',service='svc',generation=1,weights={'east':50,'west':50}))
         route.run(self.db,dict(op='plan',id='p',plan_id='pp',now=10))
@@ -88,6 +94,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(drain.run(self.db,dict(op='begin',id='bad',endpoint='a',remaining=2,members=['only-one'],now=10))['reason'],'session_members_mismatch')
         self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=100,members=[f'm{i}' for i in range(100)],now=10))['reason'],'no_alternate_capacity')
         self.assertEqual(self.db.execute("SELECT state FROM endpoints WHERE id='a'").fetchone()[0],'eligible')
+        registry.run(self.db,dict(op='probe',id='a',at=11,ok=False));registry.run(self.db,dict(op='probe',id='a',at=12,ok=False))
+        self.assertEqual(drain.run(self.db,dict(op='begin',id='s2',endpoint='a',remaining=1,members=['m'],now=10))['reason'],'source_not_eligible')
     def test_route_affinity_consumes_real_endpoint_capacity(self):
         self.base();route.run(self.db,dict(op='draft',id='p',service='svc',generation=1,weights={'east':50,'west':50}))
         route.run(self.db,dict(op='plan',id='p',plan_id='pp',now=10));route.run(self.db,dict(op='activate',id='p',plan_id='pp',now=10))

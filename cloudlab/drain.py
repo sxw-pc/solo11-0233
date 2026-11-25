@@ -10,6 +10,8 @@ def run(db,x):
             if len(members)!=x['remaining'] or len(set(members))!=len(members):return {'decision':'blocked','reason':'session_members_mismatch'}
             endpoint=db.execute('SELECT * FROM endpoints WHERE id=?',(x['endpoint'],)).fetchone()
             if not endpoint:return {'decision':'blocked','reason':'unknown_endpoint'}
+            if endpoint['state']!='eligible' or endpoint['lease_until']<x['now']:
+                return {'decision':'blocked','reason':'source_not_eligible'}
             alt=db.execute("SELECT COALESCE(SUM(e.capacity-COALESCE((SELECT SUM(a.units) FROM affinity a WHERE a.endpoint=e.id),0)-COALESCE((SELECT COUNT(*) FROM session_members m WHERE m.target_endpoint=e.id AND m.state='moved'),0)),0) FROM endpoints e WHERE e.service=? AND e.id!=? AND e.state='eligible' AND e.lease_until>=?",(endpoint['service'],x['endpoint'],x['now'])).fetchone()[0]
             if alt<x['remaining']:return {'decision':'blocked','reason':'no_alternate_capacity'}
             db.execute('INSERT INTO sessions VALUES(?,?,?,?,?,?)',(x['id'],endpoint['service'],x['endpoint'],x['remaining'],0,'draining'))
