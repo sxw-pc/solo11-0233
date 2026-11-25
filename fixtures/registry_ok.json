@@ -1,0 +1,42 @@
+[
+  {
+    "op": "register",
+    "id": "e1",
+    "service": "svc",
+    "region": "east",
+    "capacity": 70,
+    "generation": 1
+  },
+  {
+    "op": "attest",
+    "id": "e1",
+    "revision": 1,
+    "cert_region": "east"
+  },
+  {
+    "op": "renew",
+    "id": "e1",
+    "revision": 1,
+    "until": 100
+  },
+  {
+    "op": "register",
+    "id": "e2",
+    "service": "svc",
+    "region": "west",
+    "capacity": 70,
+    "generation": 1
+  },
+  {
+    "op": "attest",
+    "id": "e2",
+    "revision": 1,
+    "cert_region": "west"
+  },
+  {
+    "op": "renew",
+    "id": "e2",
+    "revision": 1,
+    "until": 100
+  }
+]

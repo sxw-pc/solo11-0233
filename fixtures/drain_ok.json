@@ -1,0 +1,67 @@
+[
+  {
+    "op": "begin",
+    "id": "session1",
+    "endpoint": "e1",
+    "remaining": 30,
+    "members": [
+      "session-1",
+      "session-2",
+      "session-3",
+      "session-4",
+      "session-5",
+      "session-6",
+      "session-7",
+      "session-8",
+      "session-9",
+      "session-10",
+      "session-11",
+      "session-12",
+      "session-13",
+      "session-14",
+      "session-15",
+      "session-16",
+      "session-17",
+      "session-18",
+      "session-19",
+      "session-20",
+      "session-21",
+      "session-22",
+      "session-23",
+      "session-24",
+      "session-25",
+      "session-26",
+      "session-27",
+      "session-28",
+      "session-29",
+      "session-30"
+    ],
+    "now": 10
+  },
+  {
+    "op": "lease",
+    "service": "svc",
+    "holder": "operator",
+    "generation": 1
+  },
+  {
+    "op": "move",
+    "id": "session1",
+    "move_id": "step1",
+    "target": "e2",
+    "holder": "operator",
+    "generation": 1,
+    "now": 10,
+    "amount": 20
+  },
+  {
+    "op": "move",
+    "id": "session1",
+    "move_id": "step2",
+    "target": "e2",
+    "holder": "operator",
+    "generation": 1,
+    "now": 10,
+    "amount": 20
+  }
+]

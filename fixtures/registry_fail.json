@@ -1,0 +1,27 @@
+[
+  {
+    "op": "register",
+    "id": "bad",
+    "service": "svc",
+    "region": "east",
+    "capacity": 70,
+    "generation": 1
+  },
+  {
+    "op": "attest",
+    "id": "bad",
+    "revision": 1,
+    "cert_region": "west"
+  },
+  {
+    "op": "renew",
+    "id": "bad",
+    "revision": 1,
+    "until": 5
+  },
+  {
+    "op": "eligible",
+    "id": "bad",
+    "now": 10
+  }
+]
