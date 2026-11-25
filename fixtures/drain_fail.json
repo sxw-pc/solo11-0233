@@ -3,5 +3,9 @@
   "id": "unknown",
   "endpoint": "absent",
   "remaining": 2,
+  "members": [
+    "orphan-1",
+    "orphan-2"
+  ],
   "now": 10
 }

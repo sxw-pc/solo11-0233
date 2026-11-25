@@ -28,10 +28,12 @@ class Workflows(unittest.TestCase):
         self.assertEqual(route.run(self.db,dict(op='activate',id='p2',now=12))['reason'],'insufficient_capacity')
         self.assertEqual(self.db.execute("SELECT state FROM policies WHERE id='p'").fetchone()[0],'active')
     def test_drain_and_failover_lease(self):
-        self.base();self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,now=10))['decision'],'draining')
+        self.base();self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,members=[f'm{i}' for i in range(30)],now=10))['decision'],'draining')
         self.assertEqual(drain.run(self.db,dict(op='move',id='s',move_id='step1',amount=15))['remaining'],15)
         self.assertEqual(drain.run(self.db,dict(op='move',id='s',move_id='step1',amount=15))['decision'],'reused')
         self.assertEqual(drain.run(self.db,dict(op='move',id='s',move_id='step2',amount=15))['decision'],'complete')
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM session_members WHERE session_id='s' AND state='moved'").fetchone()[0],30)
+        self.assertEqual(self.db.execute("SELECT COUNT(DISTINCT moved_by) FROM session_members WHERE session_id='s'").fetchone()[0],2)
         self.assertEqual(drain.run(self.db,dict(op='lease',service='svc',holder='one',generation=1))['decision'],'leased')
         self.assertEqual(drain.run(self.db,dict(op='lease',service='svc',holder='two',generation=2))['reason'],'lease_conflict')
         self.assertEqual(drain.run(self.db,dict(op='release_lease',service='svc',holder='one',generation=1))['decision'],'released')
@@ -41,7 +43,7 @@ class Workflows(unittest.TestCase):
     def test_evidence_replays_routing_failures(self):
         self.base();route.run(self.db,dict(op='draft',id='p',service='svc',generation=1,weights={'east':50,'west':50}))
         route.run(self.db,dict(op='activate',id='p',now=10))
-        drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,now=10))
+        drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,members=[f'm{i}' for i in range(30)],now=10))
         route.run(self.db,dict(op='decide',service='svc',tenant='x',now=10))
         result=replay(str(Path(self.tmp.name)/'x.sqlite'),{'registry':registry,'route':route,'drain':drain})
         self.assertTrue(result['verified'],result['divergences'])
@@ -58,14 +60,15 @@ class Workflows(unittest.TestCase):
     def test_drain_changes_routing_eligibility(self):
         self.base();route.run(self.db,dict(op='draft',id='p',service='svc',generation=1,weights={'east':50,'west':50}))
         route.run(self.db,dict(op='activate',id='p',now=10))
-        drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,now=10))
+        drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,members=[f'm{i}' for i in range(30)],now=10))
         self.assertEqual(registry.run(self.db,dict(op='eligible',id='a',now=10))['decision'],'blocked')
         registry.run(self.db,dict(op='probe',id='a',at=11,ok=True));registry.run(self.db,dict(op='probe',id='a',at=12,ok=True))
         self.assertEqual(registry.run(self.db,dict(op='eligible',id='a',now=12))['decision'],'blocked')
         self.assertEqual(route.run(self.db,dict(op='decide',service='svc',tenant='tenant-a',now=10,units=1))['region'],'west')
     def test_drain_refuses_missing_alternate_capacity(self):
         self.base()
-        self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=100,now=10))['reason'],'no_alternate_capacity')
+        self.assertEqual(drain.run(self.db,dict(op='begin',id='bad',endpoint='a',remaining=2,members=['only-one'],now=10))['reason'],'session_members_mismatch')
+        self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=100,members=[f'm{i}' for i in range(100)],now=10))['reason'],'no_alternate_capacity')
         self.assertEqual(self.db.execute("SELECT state FROM endpoints WHERE id='a'").fetchone()[0],'eligible')
 
 assert Path(cloudlab.__file__).resolve().is_relative_to(Path(__file__).resolve().parents[1])
