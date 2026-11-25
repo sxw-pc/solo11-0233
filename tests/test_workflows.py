@@ -34,6 +34,8 @@ class Workflows(unittest.TestCase):
         self.assertEqual(drain.run(self.db,dict(op='move',id='s',move_id='step2',amount=15))['decision'],'complete')
         self.assertEqual(drain.run(self.db,dict(op='lease',service='svc',holder='one',generation=1))['decision'],'leased')
         self.assertEqual(drain.run(self.db,dict(op='lease',service='svc',holder='two',generation=2))['reason'],'lease_conflict')
+        self.assertEqual(drain.run(self.db,dict(op='release_lease',service='svc',holder='one',generation=1))['decision'],'released')
+        self.assertEqual(drain.run(self.db,dict(op='lease',service='svc',holder='two',generation=2))['decision'],'leased')
         self.assertTrue(any(x['event']=='move' for x in report(self.db)))
 
     def test_evidence_replays_routing_failures(self):
