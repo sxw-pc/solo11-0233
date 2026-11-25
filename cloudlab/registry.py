@@ -4,6 +4,8 @@ from .store import transaction,record,audit_run
 def run(db,x):
     with transaction(db):
         if x['op']=='register':
+            if not isinstance(x['capacity'],int) or isinstance(x['capacity'],bool) or x['capacity']<=0:
+                return {'decision':'blocked','reason':'invalid_capacity'}
             old=db.execute('SELECT * FROM endpoints WHERE id=?',(x['id'],)).fetchone()
             if old and (old['service']!=x['service'] or old['region']!=x['region']):return {'decision':'blocked','reason':'endpoint_identity_conflict'}
             if old and x['generation']<=old['generation']:return {'decision':'blocked','reason':'stale_generation'}

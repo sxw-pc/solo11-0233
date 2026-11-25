@@ -55,6 +55,10 @@ def run(db,x):
             record(db,'route',x['plan_id'],'plan',policy['generation'],{'input':x,'totals':totals,'short':short})
             return {'decision':state,'regions':short,'capacity':totals}
         if x['op']!='activate':raise ValueError(x['op'])
+        if policy['state']!='draft':return {'decision':'blocked','reason':'policy_not_draft'}
+        current=db.execute("SELECT id,generation FROM policies WHERE service=? AND state='active'",(policy['service'],)).fetchone()
+        if current and policy['generation']<=current['generation']:
+            return {'decision':'blocked','reason':'policy_generation_regression'}
         plan=db.execute("SELECT * FROM route_plans WHERE id=? AND policy=? AND state='ready'",(x.get('plan_id'),x['id'])).fetchone()
         if not plan:return {'decision':'blocked','reason':'missing_capacity_plan'}
         if json.loads(plan['capacity_snapshot'])!=totals:return {'decision':'blocked','reason':'plan_stale'}

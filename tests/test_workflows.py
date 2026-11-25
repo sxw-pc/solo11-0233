@@ -33,6 +33,7 @@ class Workflows(unittest.TestCase):
         self.base();route.run(self.db,dict(op='draft',id='p',service='svc',generation=1,weights={'east':50,'west':50}))
         route.run(self.db,dict(op='plan',id='p',plan_id='pp',now=10))
         self.assertEqual(route.run(self.db,dict(op='activate',id='p',plan_id='pp',now=10))['decision'],'active')
+        self.assertEqual(route.run(self.db,dict(op='activate',id='p',plan_id='pp',now=10))['reason'],'policy_not_draft')
         self.assertEqual(route.run(self.db,dict(op='draft',id='p',service='svc',generation=3,weights={'east':60,'west':40}))['reason'],'active_policy_immutable')
         first=route.run(self.db,dict(op='decide',service='svc',tenant='tenant-a',now=10,units=1))
         self.assertEqual(first['decision'],'routed')
@@ -42,6 +43,9 @@ class Workflows(unittest.TestCase):
         registry.run(self.db,dict(op='probe',id='b',at=10,ok=False));registry.run(self.db,dict(op='probe',id='b',at=11,ok=False))
         self.assertEqual(route.run(self.db,dict(op='activate',id='p2',plan_id='pp2',now=12))['reason'],'plan_stale')
         self.assertEqual(self.db.execute("SELECT state FROM policies WHERE id='p'").fetchone()[0],'active')
+        route.run(self.db,dict(op='draft',id='older',service='svc',generation=1,weights={'east':50,'west':50}))
+        route.run(self.db,dict(op='plan',id='older',plan_id='oldplan',now=12))
+        self.assertEqual(route.run(self.db,dict(op='activate',id='older',plan_id='oldplan',now=12))['reason'],'policy_generation_regression')
     def test_drain_and_failover_lease(self):
         self.base();self.assertEqual(drain.run(self.db,dict(op='begin',id='s',endpoint='a',remaining=30,members=[f'm{i}' for i in range(30)],now=10))['decision'],'draining')
         self.assertEqual(drain.run(self.db,dict(op='move',id='s',move_id='no-lease',target='b',holder='one',generation=1,now=10,amount=15))['reason'],'missing_failover_lease')
@@ -67,6 +71,7 @@ class Workflows(unittest.TestCase):
         result=replay(str(Path(self.tmp.name)/'x.sqlite'),{'registry':registry,'route':route,'drain':drain})
         self.assertTrue(result['verified'],result['divergences'])
     def test_certificate_region_and_expired_lease(self):
+        self.assertEqual(registry.run(self.db,dict(op='register',id='invalid',service='svc',region='east',capacity=-1,generation=1))['reason'],'invalid_capacity')
         registry.run(self.db,dict(op='register',id='bad',service='svc',region='east',capacity=70,generation=1))
         self.assertEqual(registry.run(self.db,dict(op='attest',id='bad',revision=1,cert_region='west'))['decision'],'quarantined')
         self.assertEqual(registry.run(self.db,dict(op='eligible',id='bad',now=10))['decision'],'blocked')
