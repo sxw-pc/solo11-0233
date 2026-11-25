@@ -1,0 +1,17 @@
+[
+  {
+    "op": "draft",
+    "id": "policy1",
+    "service": "svc",
+    "generation": 1,
+    "weights": {
+      "east": 50,
+      "west": 50
+    }
+  },
+  {
+    "op": "activate",
+    "id": "policy1",
+    "now": 10
+  }
+]

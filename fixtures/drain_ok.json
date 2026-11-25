@@ -1,0 +1,21 @@
+[
+  {
+    "op": "begin",
+    "id": "session1",
+    "endpoint": "e1",
+    "remaining": 30,
+    "now": 10
+  },
+  {
+    "op": "move",
+    "id": "session1",
+    "move_id": "step1",
+    "amount": 20
+  },
+  {
+    "op": "move",
+    "id": "session1",
+    "move_id": "step2",
+    "amount": 20
+  }
+]

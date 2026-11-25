@@ -1,0 +1,22 @@
+[
+  {
+    "op": "register",
+    "id": "e1",
+    "service": "svc",
+    "region": "east",
+    "capacity": 70,
+    "generation": 1,
+    "lease_until": 100,
+    "cert_region": "east"
+  },
+  {
+    "op": "register",
+    "id": "e2",
+    "service": "svc",
+    "region": "west",
+    "capacity": 70,
+    "generation": 1,
+    "lease_until": 100,
+    "cert_region": "west"
+  }
+]
