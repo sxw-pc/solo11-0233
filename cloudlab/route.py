@@ -1,5 +1,5 @@
 import json
-from .store import transaction,record,audit_run
+from .store import transaction,record,audit_run,canonical,route_binding_material,route_chain_root
 
 @audit_run('route')
 def run(db,x):
@@ -67,5 +67,19 @@ def run(db,x):
         if short:return {'decision':'blocked','reason':'insufficient_capacity','regions':short}
         db.execute("UPDATE policies SET state='superseded' WHERE service=? AND state='active'",(policy['service'],))
         db.execute("UPDATE policies SET state='active' WHERE id=?",(x['id'],))
-        record(db,'route',x['id'],'activate',policy['generation'],{'totals':totals})
-        return {'decision':'active','capacity':totals}
+        # Bind the activation to service, policy generation, rule-content
+        # digest, capacity plan, originating console and the previously
+        # acknowledged root. Reusing a generation while offline still chains
+        # locally; two consoles can therefore each mint an unbroken chain of
+        # mutually exclusive activations, which is exactly the fork the case
+        # work in history_export must surface rather than resolve silently.
+        origin=x.get('origin','local-console')
+        activated_at=x.get('at',now)
+        material=route_binding_material(policy['service'],x['id'],policy['generation'],weights,totals)
+        prev=db.execute('SELECT root FROM route_evidence WHERE service=? ORDER BY rowid DESC LIMIT 1',(policy['service'],)).fetchone()
+        prev_root=prev['root'] if prev else None
+        root=route_chain_root(prev_root,origin,activated_at,material)
+        db.execute('INSERT INTO route_evidence(root,prev_root,service,policy,generation,rule_digest,weights,plan_digest,origin,activated_at) VALUES(?,?,?,?,?,?,?,?,?,?)',
+                   (root,prev_root,policy['service'],x['id'],policy['generation'],material['rule_digest'],canonical(weights),material['plan_digest'],origin,activated_at))
+        record(db,'route',x['id'],'activate',policy['generation'],{'totals':totals,'root':root,'prev_root':prev_root,'origin':origin,'activated_at':activated_at,'rule_digest':material['rule_digest'],'plan_digest':material['plan_digest']})
+        return {'decision':'active','capacity':totals,'root':root,'prev_root':prev_root,'rule_digest':material['rule_digest']}
