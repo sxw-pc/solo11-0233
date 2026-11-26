@@ -37,6 +37,8 @@ python -m cloudlab registry --db isolated.sqlite --fixture fixtures/registry_fai
 - `cloudlab/route.py`：版本化流量规则与路由计划 的业务状态机和独立命令。
 - `cloudlab/drain.py`：维护排空会话和故障转移令牌 的业务状态机和独立命令。
 - `cloudlab/__main__.py`：JSON fixture CLI、演示和证据报告。
+- `cloudlab/recommission.py`：换代复役裁定。探针页绑定“代次 + 设备 + 服务进程 + 证书版本 + 采样来源 + 单调序号”，产出登记准入、路由亲和、排空接管共同消费的唯一 `restored` / `failed_over` 决定。
+- `tests/test_recommission.py`：换代复役验收（两条安全恢复路径）与设备未换/换号、旧探针迟到、钟差、单边探针、租约到期、连接不通、部分迁移、重复事件、证书撤销、跨机房和控制面重启回放。
 - `tests/test_workflows.py`：正常、失败、跨系统状态和证据回放测试，运行时打印 `cloudlab.__file__`。
 
 ## 数据和恢复约束

@@ -1,5 +1,6 @@
 import json
 from .store import transaction,record,audit_run
+from . import recommission as rc
 
 @audit_run('route')
 def run(db,x):
@@ -12,8 +13,15 @@ def run(db,x):
             if units<=0:return {'decision':'blocked','reason':'invalid_units'}
             old=db.execute('SELECT * FROM affinity WHERE service=? AND tenant=?',(x['service'],x['tenant'])).fetchone()
             if old and old['units']!=units:return {'decision':'blocked','reason':'affinity_units_conflict'}
-            if old and db.execute("SELECT 1 FROM endpoints WHERE id=? AND service=? AND region=? AND state='eligible' AND lease_until>=?",(old['endpoint'],x['service'],old['region'],x['now'])).fetchone():
-                return {'decision':'reused','region':old['region'],'endpoint':old['endpoint'],'policy':old['policy']}
+            if old:
+                reused_ep=db.execute("""SELECT * FROM endpoints WHERE id=? AND service=? AND region=?
+                    AND state='eligible' AND lease_until>=?""",
+                    (old['endpoint'],x['service'],old['region'],x['now'])).fetchone()
+                # The shared recommission verdict must also hold: a stale
+                # affinity cannot ride an unproven/restored token, and the
+                # region predicate above stops it silently crossing a DC.
+                if reused_ep is not None and rc.endpoint_admittable(db,reused_ep,x['now']):
+                    return {'decision':'reused','region':old['region'],'endpoint':old['endpoint'],'policy':old['policy']}
             bucket=sum(x['tenant'].encode())%100
             weighted=[]
             for region,weight in sorted(weights.items()): weighted.extend([region]*weight)
@@ -21,6 +29,8 @@ def run(db,x):
             chosen=None
             for region in [preferred]+[r for r in sorted(weights) if r!=preferred]:
                 for endpoint in db.execute("SELECT * FROM endpoints WHERE service=? AND region=? AND state='eligible' AND lease_until>=? ORDER BY id",(x['service'],region,x['now'])):
+                    if not rc.endpoint_admittable(db,endpoint,x['now']):
+                        continue
                     affinity_units=db.execute('SELECT COALESCE(SUM(units),0) FROM affinity WHERE endpoint=? AND NOT (service=? AND tenant=?)',(endpoint['id'],x['service'],x['tenant'])).fetchone()[0]
                     moved=db.execute("SELECT COUNT(*) FROM session_members WHERE target_endpoint=? AND state='moved'",(endpoint['id'],)).fetchone()[0]
                     if endpoint['capacity']-affinity_units-moved>=units:
@@ -29,7 +39,11 @@ def run(db,x):
             if not chosen:return {'decision':'blocked','reason':'no_healthy_capacity'}
             db.execute('INSERT INTO affinity VALUES(?,?,?,?,?,?) ON CONFLICT(service,tenant) DO UPDATE SET region=excluded.region,endpoint=excluded.endpoint,units=excluded.units,policy=excluded.policy',(x['service'],x['tenant'],chosen['region'],chosen['id'],units,policy['id']))
             record(db,'route',x['tenant'],'decide',policy['generation'],{'region':chosen['region'],'endpoint':chosen['id'],'units':units,'policy':policy['id']})
-            return {'decision':'routed','region':chosen['region'],'endpoint':chosen['id'],'policy':policy['id']}
+            result={'decision':'routed','region':chosen['region'],'endpoint':chosen['id'],'policy':policy['id']}
+            if old is not None and old['endpoint']!=chosen['id']:
+                result['previous_endpoint']=old['endpoint']
+                result['relocated']=True
+            return result
         if x['op']=='draft':
             weights=x.get('weights')
             if not isinstance(weights,dict) or not weights or any(not isinstance(v,int) or isinstance(v,bool) or v<0 or v>100 for v in weights.values()):
