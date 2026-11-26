@@ -46,14 +46,34 @@ def audit_run(subsystem):
 
 def replay(filename, modules):
     source=connect(filename)
-    decisions=[dict(row) for row in source.execute("SELECT subsystem,detail FROM evidence WHERE event='decision' ORDER BY id")]
+    # Replay the whole evidence stream in order.  'decision' rows drive the
+    # versioned subsystems; power_meter/power_dispatch leave their own event
+    # kinds ('capture'/'provisional') which are re-enacted too so standalone
+    # sampling writes are rebuilt as well as those nested inside a decision.
+    entries=[dict(row) for row in source.execute(
+        'SELECT id,subsystem,object_id,event,version,detail FROM evidence ORDER BY id')]
     target=connect(':memory:')
     divergences=[]
-    for index,entry in enumerate(decisions,1):
+    step=0
+    for entry in entries:
+        event=entry['event']; subsystem=entry['subsystem']
         fact=json.loads(entry['detail'])
-        actual=modules[entry['subsystem']].run(target,fact['input'])
-        if actual!=fact['result']:
-            divergences.append({'step':index,'subsystem':entry['subsystem'],'expected':fact['result'],'actual':actual})
+        if event=='decision':
+            step+=1
+            actual=modules[subsystem].run(target,fact['input'])
+            if actual!=fact['result']:
+                divergences.append({'step':step,'subsystem':subsystem,'expected':fact['result'],'actual':actual})
+        elif subsystem=='power_meter' and event=='capture':
+            meter=modules.get('power_meter')
+            if meter is None:
+                from . import power_meter as meter
+            meter.capture(target,entry['object_id'],fact['source'],fact['at'],
+                          fact['watts'],fact.get('breaker',''))
+        elif subsystem=='power_dispatch' and event=='provisional':
+            dispatch_mod=modules.get('power_dispatch')
+            if dispatch_mod is None:
+                from . import power_dispatch as dispatch_mod
+            dispatch_mod.provisional_plan(target,entry['object_id'],fact['at'])
     tables=[r[0] for r in source.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT IN ('evidence','sqlite_sequence') ORDER BY name")]
     for table in tables:
         if not target.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(table,)).fetchone():
@@ -62,4 +82,4 @@ def replay(filename, modules):
         after=[tuple(r) for r in target.execute('SELECT * FROM '+table+' ORDER BY rowid')]
         if before!=after:divergences.append({'table':table,'reason':'state_mismatch','before':before,'after':after})
     source.close();target.close()
-    return {'decision_count':len(decisions),'verified':not divergences,'divergences':divergences}
+    return {'decision_count':step,'verified':not divergences,'divergences':divergences}
