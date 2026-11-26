@@ -10,6 +10,19 @@
 
 所有命令用 SQLite 的 IMMEDIATE 事务提交状态，并保存输入、输出、版本和顺序证据。拒绝也进入 evidence 台账；重复或迟到事件不能默默改写已经成立的承诺。业务表与台账可用 replay 命令从原始事件重建并逐表核对。
 
+## 漏洞协调披露
+
+`cloudlab/disclosure_reward.py` 在既有 `security_report`、临时 `reward_offers`、版本化 `policies` 和 evidence 台账之上，把下列身份分开持久化并通过 `run(db, {'op': ...})` 推进：
+
+- 利用链与隔离复现：复现必须绑定策略 ID/generation、可执行请求序列、观察到的越权或修复后拦截结果，以及清理证明。
+- 提交信封与时间证据：离线签收、在线台账、服务器时钟故障和伪造离线时间分别举证；优先级只采用核验后的可信时间，不采用指纹或入库顺序。
+- 作者贡献、独立发现证据与共同授权：贡献按点数形成可追溯分账，撤回/恢复均为追加事件。
+- 两种正式方案：`buyout_exclusive` 购买完整利用链的独占披露权（高奖池、研究者不得自行发表）；`limited_internal` 仅授予内部使用许可（低奖池、脱敏说明可在期限后发表）。
+- 奖励资金状态：奖池分配、预提/代扣税、银行实付、退票/重付/追回和税务收据各有独立 ID；临时 offer 不是付款，同一利用链只能有一个生效结算。
+- 客户通知、修复/回滚与公开：通知和送达只追加，客户公告不得含令牌、原始流量或利用细节；公开日期与延期、研究者发言权、补丁验证/回滚分别记录，回滚后必须重新验证才能发表。
+
+`disclosure_reward.replay(path)` 会连同 registry、route、drain 和 disclosure 决策一起回放核对；`tests/test_disclosure_reward.py` 覆盖异编码同链、伪造离线时间、第三重复报告、客户数据误入附件、单方撤回、退票/重付、追回、补丁回滚、公开延期和全链路回放。
+
 ## 快速运行
 
 在仓库根目录执行：
@@ -36,6 +49,7 @@ python -m cloudlab registry --db isolated.sqlite --fixture fixtures/registry_fai
 - `cloudlab/registry.py`：服务端点及健康观测 的业务状态机和独立命令。
 - `cloudlab/route.py`：版本化流量规则与路由计划 的业务状态机和独立命令。
 - `cloudlab/drain.py`：维护排空会话和故障转移令牌 的业务状态机和独立命令。
+- `cloudlab/disclosure_reward.py`：利用链复现、共同作者权利、奖励实付/税务、客户公告与公开时点的可回放协调披露协议。
 - `cloudlab/__main__.py`：JSON fixture CLI、演示和证据报告。
 - `tests/test_workflows.py`：正常、失败、跨系统状态和证据回放测试，运行时打印 `cloudlab.__file__`。
 

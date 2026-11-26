@@ -5,10 +5,11 @@ from .store import connect,report,replay
 from . import registry
 from . import route
 from . import drain
+from . import disclosure_reward
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument('command',choices=["registry","route","drain","demo","report","replay"])
+    parser.add_argument('command',choices=["registry","route","drain","disclosure","demo","report","replay"])
     parser.add_argument('--db',default='demo.sqlite')
     parser.add_argument('--fixture')
     args=parser.parse_args()
@@ -19,7 +20,12 @@ def main():
         result=report(db)
     elif args.command=='replay':
         db.close()
-        result=replay(args.db,{name:globals()[name] for name in ["registry","route","drain"]})
+        result=replay(args.db,{
+            "registry":registry,
+            "route":route,
+            "drain":drain,
+            "disclosure_reward":disclosure_reward,
+        })
     elif args.command=='demo':
         result=[]
         for name in ["registry","route","drain"]:
